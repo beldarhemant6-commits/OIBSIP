@@ -11,6 +11,8 @@ import MyOrders from "./pages/MyOrders";
 import AdminDashboard from "./pages/AdminDashboard";
 import VerifyEmail from "./pages/VerifyEmail";
 import ResetPassword from "./pages/ResetPassword";
+import CustomPizza from "./pages/CustomPizza";
+import OrderSummary from "./pages/OrderSummary";
 
 const CART_STORAGE_KEY = "slicecraft_cart";
 
@@ -105,6 +107,26 @@ function AppShell() {
         <Route path="/register" element={<Register />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/reset-password/:token" element={<ResetPassword />} />
+        <Route
+          path="/custom-pizza"
+          element={
+            <CustomPizza
+              cart={cart}
+              setCart={setCart}
+              setShowCart={setShowCart}
+            />
+          }
+        />
+        <Route
+          path="/order-summary"
+          element={
+            <OrderSummary
+              cart={cart}
+              setCart={setCart}
+              setShowCart={setShowCart}
+            />
+          }
+        />
         <Route
           path="/my-orders"
           element={

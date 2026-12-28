@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
@@ -34,26 +35,43 @@ const VEGGIES = [
 const INVENTORY_IMAGES = {
   "thin crust pizza": "/uploads/thin-crust.jpg",
   "cheese burst": "/uploads/cheese-burst.jpg",
+  "cheese burst pizza": "/uploads/cheese-burst.jpg",
   "classic hand-tossed": "/uploads/hand-tossed.jpg",
+  "classic hand-tossed pizza": "/uploads/hand-tossed.jpg",
   "pan base": "/uploads/pan-base.jpg",
+  "pan base pizza": "/uploads/pan-base.jpg",
   "thin crust": "/uploads/thin-crust.jpg",
   "wheat thin crust": "/uploads/wheat-crust.jpg",
+  "wheat thin crust pizza": "/uploads/wheat-crust.jpg",
   cheddar: "/uploads/cheddar.jpg",
+  "cheddar pizza": "/uploads/cheddar.jpg",
   mozzarella: "/uploads/mozzarella.jpg",
+  "mozzarella pizza": "/uploads/mozzarella.jpg",
   parmesan: "/uploads/parmesan.jpg",
+  "parmesan pizza": "/uploads/parmesan.jpg",
   barbecue: "/uploads/barbecue.jpg",
+  "barbecue pizza": "/uploads/barbecue.jpg",
   "classic marinara": "/uploads/marinara.jpg",
+  "classic marinara pizza": "/uploads/marinara.jpg",
   "creamy garlic": "/uploads/garlic-sauce.jpg",
+  "creamy garlic pizza": "/uploads/garlic-sauce.jpg",
   pesto: "/uploads/pesto.jpg",
+  "pesto pizza": "/uploads/pesto.jpg",
   "spicy arrabbiata": "/uploads/arrabbiata.jpg",
+  "spicy arrabbiata pizza": "/uploads/arrabbiata.jpg",
   "black olives": "/uploads/black-olives.jpg",
+  "black olives pizza": "/uploads/black-olives.jpg",
   capsicum: "/uploads/capsicum.jpg",
+  "capsicum pizza": "/uploads/capsicum.jpg",
   jalapeno: "/uploads/jalapeno.jpg",
+  "jalapeno pizza": "/uploads/jalapeno.jpg",
   mushroom: "/uploads/mushroom.jpg",
+  "mushroom pizza": "/uploads/mushroom.jpg",
   onion: "/uploads/onion.jpg",
+  "onion pizza": "/uploads/onion.jpg",
   "sweet corn": "/uploads/sweet-corn.jpg",
+  "sweet corn pizza": "/uploads/sweet-corn.jpg",
 };
-
 const NO_IMAGE_SVG =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='170'%3E%3Crect width='100%25' height='100%25' fill='%23222'/%3E%3Ctext x='50%25' y='50%25' fill='%23aaa' font-size='16' dominant-baseline='middle' text-anchor='middle'%3ENo Image%3C/text%3E%3C/svg%3E";
 
@@ -271,10 +289,11 @@ export default function Home({
       quantity: Number(item.quantity) || 1,
       source: item.source || "inventory",
       inventoryItemId: item.inventoryItemId || item._id || null,
-      base: item.base || null,
-      sauce: item.sauce || null,
-      cheese: item.cheese || null,
-      veggies: item.veggies || [],
+      // Backend Order schema ObjectId expect karta hai, isliye string names mat bhejo
+      base: null,
+      sauce: null,
+      cheese: null,
+      veggies: [],
     }));
 
   const handleCheckout = async () => {
@@ -364,7 +383,6 @@ export default function Home({
         deliveryAddress: deliveryAddress.trim(),
       });
 
-     
       setCart([]);
       setShowCart(false);
       fetchInventory();
@@ -389,21 +407,47 @@ export default function Home({
 
   return (
     <div className="container" style={{ maxWidth: "100%", padding: "24px 32px" }}>
-      <div className="page-header">
-        <h1>Fresh Oven Pizzas</h1>
-        {token && (
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span>
-              {user?.email} ({user?.role})
-            </span>
-            <button className="secondary" onClick={logoutUser}>
-              Logout
-            </button>
-          </div>
-        )}
+      <div className="page-header menu-header-row">
+        <div>
+          <h1>Fresh Oven Pizzas</h1>
+          <h2 className="section-title" style={{ marginTop: 6 }}>
+            Preset Menu
+          </h2>
+        </div>
+
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <Link to="/custom-pizza" className="build-custom-btn">
+            <svg
+              className="build-custom-icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3L3 20.5a1 1 0 0 0 1.3 1.3L12 18l7.7 3.8a1 1 0 0 0 1.3-1.3L12 3z" />
+              <circle cx="12" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
+              <circle cx="9.8" cy="15.8" r="1" fill="currentColor" stroke="none" />
+              <circle cx="14.5" cy="15.2" r="1" fill="currentColor" stroke="none" />
+            </svg>
+            <span>Build Custom Pizza</span>
+          </Link>
+
+          {token && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span>
+                {user?.email} ({user?.role})
+              </span>
+              <button className="secondary" onClick={logoutUser}>
+                Logout
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      <h2 className="section-title">Preset Menu</h2>
       <div className="menu-grid">
         {presetMenuItems.map((p) => {
           const stock = p.quantity ?? p.stock ?? 0;
@@ -527,6 +571,14 @@ export default function Home({
                 ))
               )}
             </div>
+            <Link
+              to="/order-summary"
+              className="secondary"
+              style={{ display: "block", textAlign: "center", padding: "10px 14px", borderRadius: 10 }}
+              onClick={() => setShowCart(false)}
+                 >
+              Review Order Summary
+           </Link>
 
             {cart.length > 0 && (
               <div className="cart-drawer-footer">
