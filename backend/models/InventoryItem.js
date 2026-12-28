@@ -12,6 +12,7 @@ const inventoryItemSchema = new mongoose.Schema(
     quantity: { type: Number, required: true, default: 0 },
     threshold: { type: Number, required: true, default: 20 },
     image: { type: String, default: "" },
+    lastAlertSentAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

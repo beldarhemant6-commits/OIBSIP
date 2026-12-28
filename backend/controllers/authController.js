@@ -10,33 +10,83 @@ function makeToken(user) {
   });
 }
 
-// Normal user register
+function hashToken(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
+
+// Normal user register + email verification link
 async function register(req, res) {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, phone, password } = req.body;
     if (!name || !email || !password) {
-      return res.status(400).json({ msg: "Name, email and password is compulsory " });
+      return res.status(400).json({ msg: "Name, email and password are required." });
     }
 
     const cleanEmail = email.trim().toLowerCase();
     const alreadyExists = await User.findOne({ email: cleanEmail });
     if (alreadyExists) {
-      return res.status(400).json({ msg: "email is already  registered " });
+      return res.status(400).json({ msg: "Email is already registered." });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
+    const rawVerifyToken = crypto.randomBytes(32).toString("hex");
 
     const user = await User.create({
       name: name.trim(),
       email: cleanEmail,
+      phone: phone ? String(phone).trim() : undefined,
       password: hashedPassword,
       role: "user",
-      isVerified: true,
+      isVerified: false,
+      verificationToken: hashToken(rawVerifyToken),
+      verificationExpire: Date.now() + 24 * 60 * 60 * 1000,
     });
 
-    res.status(201).json({ msg: "Account created successfully." });
+    const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+    const verifyLink = `${clientUrl}/verify-email?token=${rawVerifyToken}`;
+
+    await sendEmail(
+      user.email,
+      "Verify your OvenCraft Pizza account",
+      `<p>Hi ${user.name},</p>
+       <p>Account verify karne ke liye neeche diye link par click karein (24 hours valid):</p>
+       <p><a href="${verifyLink}">${verifyLink}</a></p>`
+    );
+
+    res.status(201).json({
+      msg: "Account created! Verification link aapke email par bhej diya gaya hai.",
+    });
   } catch (err) {
-    res.status(500).json({ msg: "Registrationed error", error: err.message });
+    console.error("REGISTER ERROR :",err);
+    res.status(500).json({msg:"Registration error",error: err.message});
+  }
+}
+
+// Email verification handler
+async function verifyEmail(req, res) {
+  try {
+    const rawToken = req.query.token || req.params.token;
+    if (!rawToken) {
+      return res.status(400).json({ msg: "Verification token is missing." });
+    }
+
+    const user = await User.findOne({
+      verificationToken: hashToken(rawToken),
+      verificationExpire: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      return res.status(400).json({ msg: "Verification link is invalid or expired." });
+    }
+
+    user.isVerified = true;
+    user.verificationToken = undefined;
+    user.verificationExpire = undefined;
+    await user.save();
+
+    res.json({ msg: "Email verified successfully. You can now log in." });
+  } catch (err) {
+    res.status(500).json({ msg: "Email verification failed", error: err.message });
   }
 }
 
@@ -54,6 +104,12 @@ async function login(req, res) {
     const match = await bcrypt.compare(password, user.password);
     if (!match) {
       return res.status(401).json({ msg: "Email or password is wrong" });
+    }
+
+    if (user.isVerified === false) {
+      return res.status(403).json({
+        msg: "Pehle apna email verify karein, phir login karein.",
+      });
     }
 
     res.json({
@@ -86,6 +142,12 @@ async function adminLogin(req, res) {
       return res.status(401).json({ msg: "The admin credentials are incorrect" });
     }
 
+    if (admin.isVerified === false) {
+      return res.status(403).json({
+        msg: "Admin email verify hona zaroori hai.",
+      });
+    }
+
     res.json({
       token: makeToken(admin),
       user: {
@@ -107,24 +169,29 @@ async function forgotPassword(req, res) {
     const user = await User.findOne({ email: cleanEmail });
 
     if (!user) {
-      return res.status(404).json({ msg: "Email is Invalid" });
+      return res.status(404).json({ msg: "Email is invalid." });
     }
 
-    const resetToken = crypto.randomBytes(20).toString("hex");
-    user.resetPasswordToken = resetToken;
+    const rawResetToken = crypto.randomBytes(20).toString("hex");
+    user.resetPasswordToken = hashToken(rawResetToken);
     user.resetPasswordExpire = Date.now() + 15 * 60 * 1000;
     await user.save();
 
-    const resetLink = `${process.env.CLIENT_URL}/reset-password/${resetToken}`;
+    const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+    const resetLink = `${clientUrl}/reset-password/${rawResetToken}`;
+
     await sendEmail(
       user.email,
       "Reset your password",
-      `<p> Set a new  password go to link (valid only 15 min ):</p><a href="${resetLink}">${resetLink}</a>`
+      `<p>Set a new password using this link (valid for 15 minutes):</p>
+       <p><a href="${resetLink}">${resetLink}</a></p>`
     );
 
     res.json({ msg: "Password reset link has been sent to your email." });
   } catch (err) {
+    console.error("Forget error",err);
     res.status(500).json({ msg: "Error during password reset request", error: err.message });
+
   }
 }
 
@@ -132,17 +199,22 @@ async function forgotPassword(req, res) {
 async function resetPassword(req, res) {
   try {
     const { password } = req.body;
-    if (!password) {
-      return res.status(400).json({ msg: "New password is required." });
+    if (!password || password.length < 6) {
+      return res.status(400).json({ msg: "Password must be at least 6 characters." });
+    }
+
+    const rawToken = req.params.token || req.body.token;
+    if (!rawToken) {
+      return res.status(400).json({ msg: "Reset token is missing." });
     }
 
     const user = await User.findOne({
-      resetPasswordToken: req.params.token,
+      resetPasswordToken: hashToken(rawToken),
       resetPasswordExpire: { $gt: Date.now() },
     });
 
     if (!user) {
-      return res.status(400).json({ msg: "Reset link  is invalid or expire " });
+      return res.status(400).json({ msg: "Reset link is invalid or expired." });
     }
 
     user.password = await bcrypt.hash(password, 10);
@@ -158,6 +230,7 @@ async function resetPassword(req, res) {
 
 module.exports = {
   register,
+  verifyEmail,
   login,
   adminLogin,
   forgotPassword,

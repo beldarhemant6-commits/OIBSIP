@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const {
   register,
-  // verifyEmail,
+  verifyEmail,
   login,
   adminLogin,
   forgotPassword,
@@ -10,10 +10,10 @@ const {
 } = require("../controllers/authController");
 
 router.post("/register", register);
-// router.get("/verify-email/:token", verifyEmail);
+router.get("/verify-email", verifyEmail);
 router.post("/login", login);
 router.post("/admin/login", adminLogin);
 router.post("/forgot-password", forgotPassword);
 router.post("/reset-password/:token", resetPassword);
 
-module.exports = router;
+module.exports = router;12
