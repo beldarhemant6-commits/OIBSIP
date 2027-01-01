@@ -6,7 +6,7 @@ async function auth(req, res, next) {
   try {
     const header = req.headers.authorization;
     if (!header || !header.startsWith("Bearer ")) {
-      return res.status(401).json({ msg: "Token wAS missing" });
+      return res.status(401).json({ msg: "Token was missing" });
     }
 
     const token = header.split(" ")[1];

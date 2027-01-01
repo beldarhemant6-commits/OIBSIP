@@ -1,8 +1,9 @@
+
 import { useEffect, useState } from "react";
 import api from "../api/axios";
 
 const STEPS = [
-  "Preparing",
+  "Order Received ",
   "In the Kitchen",
   "Sent to Delivery",
   "Delivered",
@@ -21,6 +22,7 @@ const getOrderType = (ord) => {
 export default function MyOrders() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState("active"); // "active" | "all"
 
   const loadOrders = async () => {
     try {
@@ -38,6 +40,12 @@ export default function MyOrders() {
     const timer = setInterval(loadOrders, 7000);
     return () => clearInterval(timer);
   }, []);
+
+  const isDelivered = (order) =>
+    String(order.orderStatus || order.status || "").toLowerCase() === "delivered";
+
+  const activeOrders = orders.filter((order) => !isDelivered(order));
+  const displayedOrders = activeTab === "active" ? activeOrders : orders;
 
   return (
     <div style={{ padding: 24, maxWidth: 960, margin: "0 auto" }}>
@@ -57,12 +65,50 @@ export default function MyOrders() {
         </button>
       </div>
 
+      <div style={{ display: "flex", gap: "10px", marginBottom: "18px" }}>
+        <button
+          type="button"
+          onClick={() => setActiveTab("active")}
+          style={{
+            padding: "8px 16px",
+            borderRadius: "999px",
+            border: "none",
+            cursor: "pointer",
+            fontWeight: 600,
+            background: activeTab === "active" ? "#ea580c" : "#f5f0ea",
+            color: activeTab === "active" ? "#fff" : "#57534e",
+          }}
+        >
+          Active Orders ({activeOrders.length})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("all")}
+          style={{
+            padding: "8px 16px",
+            borderRadius: "999px",
+            border: "none",
+            cursor: "pointer",
+            fontWeight: 600,
+            background: activeTab === "all" ? "#1c1917" : "#f5f0ea",
+            color: activeTab === "all" ? "#fff" : "#57534e",
+          }}
+        >
+          All Orders ({orders.length})
+        </button>
+      </div>
+
       {loading ? (
         <p style={{ color: "#666" }}>Loading orders...</p>
-      ) : orders.length === 0 ? (
-        <p style={{ color: "#666" }}>Abhi tak koi order nahi kiya.</p>
+      ) : displayedOrders.length === 0 ? (
+        <p style={{ color: "#666" }}>
+          {activeTab === "active"
+            ? "No active order. Delivered orders  See in 'All Orders' ."
+            : "No order is comform"}
+        </p>
       ) : (
-        orders.map((ord) => {
+        displayedOrders.map((ord) => {
           const currentStatus = ord.orderStatus || ord.status || STEPS[0];
           const currentIdx = Math.max(0, STEPS.indexOf(currentStatus));
 
@@ -143,3 +189,6 @@ export default function MyOrders() {
     </div>
   );
 }
+
+
+

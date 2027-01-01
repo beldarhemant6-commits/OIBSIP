@@ -17,7 +17,7 @@ async function getMenu(req, res) {
       options: { bases, sauces, cheeses, vegetables },
     });
   } catch (err) {
-    res.status(500).json({ msg: "Menu load karne mein dikkat aayi", error: err.message });
+    res.status(500).json({ msg: "Menu loading error", error: err.message });
   }
 }
 
@@ -27,7 +27,7 @@ async function getInventoryItems(req, res) {
     const items = await InventoryItem.find().sort({ name: 1 });
     res.json({ items });
   } catch (err) {
-    res.status(500).json({ message: "Inventory load karne mein error aaya", error: err.message });
+    res.status(500).json({ message: "Inventory loading error ", error: err.message });
   }
 }
 
@@ -37,7 +37,7 @@ async function getInventory(req, res) {
     const items = await InventoryItem.find().sort({ category: 1, name: 1 });
     res.json(items);
   } catch (err) {
-    res.status(500).json({ msg: "Inventory load nahi ho paayi", error: err.message });
+    res.status(500).json({ msg: "Inventory loading error ", error: err.message });
   }
 }
 
@@ -47,7 +47,7 @@ async function addInventoryItem(req, res) {
     const { name, category, quantity, threshold, price } = req.body;
     const cleanName = (name || "").trim();
     if (!cleanName) {
-      return res.status(400).json({ message: "Item name required hai" });
+      return res.status(400).json({ message: "Item name required " });
     }
 
     const imagePath = req.file ? `/uploads/${req.file.filename}` : "";
@@ -61,9 +61,9 @@ async function addInventoryItem(req, res) {
       image: imagePath,
     });
 
-    res.status(201).json({ message: "Inventory item add ho gaya", item });
+    res.status(201).json({ message: "Inventory item added successfully", item });
   } catch (err) {
-    res.status(500).json({ message: "Inventory item add karne mein error aaya", error: err.message });
+    res.status(500).json({ message: " Error while adding item in Inventory ", error: err.message });
   }
 }
 
@@ -72,7 +72,7 @@ async function updateInventory(req, res) {
   try {
     const item = await InventoryItem.findById(req.params.id);
     if (!item) {
-      return res.status(404).json({ msg: "Item nahi mila" });
+      return res.status(404).json({ msg: "Item not found" });
     }
 
     const { quantity, threshold, price } = req.body;
@@ -82,9 +82,9 @@ async function updateInventory(req, res) {
     if (req.file) item.image = `/uploads/${req.file.filename}`;
 
     await item.save();
-    res.json({ msg: "Stock update ho gaya", item });
+    res.json({ msg: "Stock updated successfully", item });
   } catch (err) {
-    res.status(500).json({ msg: "Stock update karne mein error aaya", error: err.message });
+    res.status(500).json({ msg: " Error while updating stock ", error: err.message });
   }
 }
 
@@ -128,12 +128,12 @@ async function createMenuPizza(req, res) {
     );
 
     res.status(201).json({
-      msg: "Pizza aur inventory stock add ho gaya",
+      msg: "Pizza added successfully in menu",
       pizza,
       inventoryItem,
     });
   } catch (err) {
-    res.status(500).json({ msg: "Pizza add karne mein error aaya", error: err.message });
+    res.status(500).json({ msg: "Error while adding pizza", error: err.message });
   }
 }
 

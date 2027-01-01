@@ -1,76 +1,4 @@
-// const cron = require("node-cron");
-// const InventoryItem = require("../models/InventoryItem");
-// const sendEmail = require("../utils/sendEmail");
 
-// // Low-stock items check karke admin ko email bhejta hai
-// async function checkAndSendLowStockAlert() {
-//   try {
-//     const lowStockItems = await InventoryItem.find({
-//       $expr: { $lte: ["$quantity", "$threshold"] },
-//     });
-
-//     if (!lowStockItems.length) {
-//       return;
-//     }
-
-//     const adminEmail = process.env.ADMIN_EMAIL;
-//     if (!adminEmail) {
-//       console.log("ADMIN_EMAIL set nahi hai, low-stock alert skip kiya gaya.");
-//       return;
-//     }
-
-//     const rowsHtml = lowStockItems
-//       .map(
-//         (item) =>
-//           `<tr>
-//             <td style="padding:6px 10px;border:1px solid #ddd;">${item.name}</td>
-//             <td style="padding:6px 10px;border:1px solid #ddd;">${item.category}</td>
-//             <td style="padding:6px 10px;border:1px solid #ddd;">${item.quantity}</td>
-//             <td style="padding:6px 10px;border:1px solid #ddd;">${item.threshold}</td>
-//           </tr>`
-//       )
-//       .join("");
-
-//     const html = `
-//       <h3>Low Stock Alert - Pizza Store</h3>
-//       <p>In items ka stock threshold level ya usse kam ho gaya hai:</p>
-//       <table style="border-collapse:collapse;">
-//         <thead>
-//           <tr>
-//             <th style="padding:6px 10px;border:1px solid #ddd;">Item</th>
-//             <th style="padding:6px 10px;border:1px solid #ddd;">Category</th>
-//             <th style="padding:6px 10px;border:1px solid #ddd;">Current Qty</th>
-//             <th style="padding:6px 10px;border:1px solid #ddd;">Threshold</th>
-//           </tr>
-//         </thead>
-//         <tbody>${rowsHtml}</tbody>
-//       </table>
-//     `;
-
-//     await sendEmail({
-//       to: adminEmail,
-//       subject: "Low Stock Alert: Inventory Needs Refill",
-//       html,
-//     });
-
-//     console.log("Low-stock alert email admin ko bhej diya gaya.");
-//   } catch (err) {
-//     console.error("Low-stock alert bhejne mein error:", err.message);
-//   }
-// }
-
-// // Har 1 ghante mein low-stock check chalayega
-// function startStockAlertJob() {
-//   cron.schedule("0 * * * *", async () => {
-//     console.log("Scheduled low-stock check chal raha hai...");
-//     await checkAndSendLowStockAlert();
-//   });
-// }
-
-// module.exports = {
-//   checkAndSendLowStockAlert,
-//   startStockAlertJob,
-// };   
 const cron = require("node-cron");
 const InventoryItem = require("../models/InventoryItem");
 const sendEmail = require("../utils/sendEmail");
@@ -96,7 +24,7 @@ async function checkAndSendLowStockAlert({ force = false } = {}) {
 
     const adminEmail = process.env.ADMIN_EMAIL;
     if (!adminEmail) {
-      console.log("ADMIN_EMAIL set nahi hai, low-stock alert skip kiya gaya.");
+      console.log("Set ADMIN_EMAIL in .env to receive low-stock alert on Gmail");
       return { sent: false, count: 0 };
     }
 
@@ -126,9 +54,10 @@ async function checkAndSendLowStockAlert({ force = false } = {}) {
       })
       .join("");
 
+    const subject = `Low Stock Alert: ${itemsToAlert.length} Item(s) Need Refill`;
     const html = `
       <h3>Low Stock Alert - SliceCraft Pizza Store</h3>
-      <p>In items ka stock threshold level ya usse kam ho gaya hai:</p>
+      <p>These item(s) in stock are on/below threshold level:</p>
       <table style="border-collapse:collapse;">
         <thead>
           <tr>
@@ -142,11 +71,8 @@ async function checkAndSendLowStockAlert({ force = false } = {}) {
       </table>
     `;
 
-    await sendEmail({
-      to: adminEmail,
-      subject: `Low Stock Alert: ${itemsToAlert.length} Item(s) Need Refill`,
-      html,
-    });
+    // 3 arguments format — authController.js ke saath exact match
+    await sendEmail(adminEmail, subject, html);
 
     await InventoryItem.updateMany(
       { _id: { $in: itemsToAlert.map((i) => i._id) } },
@@ -154,23 +80,24 @@ async function checkAndSendLowStockAlert({ force = false } = {}) {
     );
 
     console.log(
-      `Low-stock alert email admin ko bhej diya gaya (${itemsToAlert.length} items).`
+      `Low-stock alert sent to admin email (${itemsToAlert.length} items).`
     );
     return { sent: true, count: itemsToAlert.length };
   } catch (err) {
-    console.error("Low-stock alert bhejne mein error:", err.message);
+    console.error("Low-stock alert not sent:", err.message);
     return { sent: false, error: err.message };
   }
 }
 
 // Har 1 ghante mein low-stock check chalayega (env se override ho sakta hai)
 function startStockAlertJob() {
+  checkAndSendLowStockAlert({ force: true });
   const schedule = process.env.LOW_STOCK_CRON || "0 * * * *";
 
   cron.schedule(
     schedule,
     async () => {
-      console.log("Scheduled low-stock check chal raha hai...");
+      console.log("Scheduled low-stock check...");
       await checkAndSendLowStockAlert();
     },
     { timezone: "Asia/Kolkata" }

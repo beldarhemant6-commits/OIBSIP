@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const orderItemSchema = new mongoose.Schema(
@@ -6,6 +7,14 @@ const orderItemSchema = new mongoose.Schema(
     price: { type: Number, required: true, default: 0 },
     quantity: { type: Number, required: true, default: 1 },
     source: { type: String, default: "inventory" },
+    isCustom: { type: Boolean, default: false },
+    customConfig: {
+      size: { type: String, default: "" },
+      base: { type: String, default: "" },
+      sauce: { type: String, default: "" },
+      cheese: { type: String, default: "" },
+      veggies: [{ type: String }],
+    },
     inventoryItemId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "InventoryItem",
@@ -44,9 +53,10 @@ const orderItemSchema = new mongoose.Schema(
 const orderSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    customerName: { type: String, default: "" },
     orderType: {
       type: String,
-      enum: ["preset", "custom"],
+      enum: ["preset", "custom", "mixed"],
       default: "custom",
     },
     items: { type: [orderItemSchema], default: [] },
@@ -64,9 +74,18 @@ const orderSchema = new mongoose.Schema(
     deliveryFee: { type: Number, default: 0 },
     totalAmount: { type: Number, required: true },
     deliveryAddress: { type: String, default: "Bhopal, MP" },
-    razorpayOrderId: String,
-    razorpayPaymentId: String,
-    razorpaySignature: String,
+    paymentMethod: {
+      type: String,
+      enum: ["RAZORPAY", "RAZORPAY_DEMO", "COD"],
+      default: "RAZORPAY_DEMO",
+    },
+    isSimulatedPayment: {
+      type: Boolean,
+      default: true,
+    },
+    razorpayOrderId: { type: String, default: "" },
+    razorpayPaymentId: { type: String, default: "" },
+    razorpaySignature: { type: String, default: "" },
     paymentStatus: {
       type: String,
       enum: ["pending", "paid", "failed"],
@@ -76,7 +95,6 @@ const orderSchema = new mongoose.Schema(
       type: String,
       enum: [
         "Order Received",
-        "In Kitchen",
         "In the Kitchen",
         "Sent to Delivery",
         "Delivered",

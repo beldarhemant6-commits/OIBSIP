@@ -17,15 +17,15 @@ export default function ResetPassword() {
     setSuccess("");
 
     if (!token) {
-      setError("Reset token missing hai.");
+      setError("Reset token missing ");
       return;
     }
     if (password.length < 6) {
-      setError("Password kam se kam 6 characters ka hona chahiye.");
+      setError("Password must be minimum 6 characters");
       return;
     }
     if (password !== confirmPassword) {
-      setError("Dono passwords match nahi kar rahe.");
+      setError("Password does't match");
       return;
     }
 
@@ -34,13 +34,13 @@ export default function ResetPassword() {
       const { data } = await api.post(`/auth/reset-password/${token}`, {
         password,
       });
-      setSuccess(data?.msg || "Password reset ho gaya! Ab login karein.");
+      setSuccess(data?.msg || "Password reset successfull ");
       setTimeout(() => navigate("/login"), 1500);
     } catch (err) {
       setError(
         err.response?.data?.msg ||
           err.response?.data?.message ||
-          "Reset link invalid ya expire ho chuka hai."
+          "Reset link invalid or expire "
       );
     } finally {
       setLoading(false);

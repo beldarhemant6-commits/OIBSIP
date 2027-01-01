@@ -1,3 +1,4 @@
+
 const crypto = require("crypto");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -22,6 +23,20 @@ async function register(req, res) {
       return res.status(400).json({ msg: "Name, email and password are required." });
     }
 
+    const rawPhone = String(phone || "").replace(/\D/g, "");
+    const tenDigitPhone =
+      rawPhone.length === 12 && rawPhone.startsWith("91")
+        ? rawPhone.slice(2)
+        : rawPhone;
+
+    if (!/^[6-9]\d{9}$/.test(tenDigitPhone)) {
+      return res.status(400).json({
+        msg: "Please enter a valid 10-digit Indian mobile number (starting with 6-9).",
+      });
+    }
+
+    const cleanPhone = `+91${tenDigitPhone}`;
+
     const cleanEmail = email.trim().toLowerCase();
     const alreadyExists = await User.findOne({ email: cleanEmail });
     if (alreadyExists) {
@@ -34,7 +49,7 @@ async function register(req, res) {
     const user = await User.create({
       name: name.trim(),
       email: cleanEmail,
-      phone: phone ? String(phone).trim() : undefined,
+      phone: cleanPhone,
       password: hashedPassword,
       role: "user",
       isVerified: false,
@@ -47,18 +62,18 @@ async function register(req, res) {
 
     await sendEmail(
       user.email,
-      "Verify your OvenCraft Pizza account",
+      "Verify your SliceCraft Pizza account",
       `<p>Hi ${user.name},</p>
-       <p>Account verify karne ke liye neeche diye link par click karein (24 hours valid):</p>
+       <p>Click to verify your account ( link valid for 24 hours) :</p>
        <p><a href="${verifyLink}">${verifyLink}</a></p>`
     );
 
     res.status(201).json({
-      msg: "Account created! Verification link aapke email par bhej diya gaya hai.",
+      msg: "Account created! Verification link sent to registered gmail",
     });
   } catch (err) {
-    console.error("REGISTER ERROR :",err);
-    res.status(500).json({msg:"Registration error",error: err.message});
+    console.error("REGISTRATION ERROR :", err);
+    res.status(500).json({ msg: "Registration error", error: err.message });
   }
 }
 
@@ -108,7 +123,7 @@ async function login(req, res) {
 
     if (user.isVerified === false) {
       return res.status(403).json({
-        msg: "Pehle apna email verify karein, phir login karein.",
+        msg: "Email not verified",
       });
     }
 
@@ -144,7 +159,7 @@ async function adminLogin(req, res) {
 
     if (admin.isVerified === false) {
       return res.status(403).json({
-        msg: "Admin email verify hona zaroori hai.",
+        msg: "Admin email not verified .",
       });
     }
 
@@ -189,9 +204,8 @@ async function forgotPassword(req, res) {
 
     res.json({ msg: "Password reset link has been sent to your email." });
   } catch (err) {
-    console.error("Forget error",err);
+    console.error("Forget error", err);
     res.status(500).json({ msg: "Error during password reset request", error: err.message });
-
   }
 }
 

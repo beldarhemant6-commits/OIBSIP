@@ -1,61 +1,3 @@
-// import { useState } from "react";
-// import { useNavigate, Link } from "react-router-dom";
-// import api from "../api/axios";
-// import { useAuth } from "../context/AuthContext";
-
-// export default function Login() {
-//   const [email, setEmail] = useState("");
-//   const [password, setPassword] = useState("");
-//   const [msg, setMsg] = useState("");
-//   const { loginUser } = useAuth();
-//   const navigate = useNavigate();
-
-//   const handleSubmit = async (e) => {
-//     e.preventDefault();
-//     setMsg("");
-//     try {
-//       const res = await api.post("/auth/login", { email, password });
-//       const receivedToken = res.data.token || res.data.accessToken;
-//       const receivedUser = res.data.user || { email, role: res.data.role || "user" };
-//       loginUser(receivedToken, receivedUser);
-//       navigate("/");
-//     } catch (err) {
-//       setMsg(err.response?.data?.msg || err.response?.data?.message || "Login failed");
-//     }
-//   };
-
-//   return (
-//     <div style={{ maxWidth: 400, margin: "40px auto" }}>
-//       <h2>Login</h2>
-//       {msg && <p style={{ color: "red" }}>{msg}</p>}
-//       <form onSubmit={handleSubmit}>
-//         <div>
-//           <input
-//             type="email"
-//             placeholder="Email"
-//             value={email}
-//             onChange={(e) => setEmail(e.target.value)}
-//             required
-//           />
-//         </div>
-//         <div style={{ marginTop: 10 }}>
-//           <input
-//             type="password"
-//             placeholder="Password"
-//             value={password}
-//             onChange={(e) => setPassword(e.target.value)}
-//             required
-//           />
-//         </div>
-//         <button type="submit" style={{ marginTop: 14 }}>Login</button>
-//       </form>
-//       <p style={{ marginTop: 12 }}>
-//         New user? <Link to="/register">Register</Link>
-//       </p>
-//     </div>
-//   );
-// }
-
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -99,7 +41,7 @@ export default function Login() {
     setResetMsg("");
     const targetEmail = (resetEmail || email).trim();
     if (!targetEmail) {
-      setResetMsg("Pehle email address daalein.");
+      setResetMsg("Enter your register email");
       return;
     }
     setResetLoading(true);
@@ -108,13 +50,13 @@ export default function Login() {
         email: targetEmail,
       });
       setResetMsg(
-        data.message || "Reset link aapke email par bhej diya gaya hai."
+        data.message || "Reset link send in email"
       );
     } catch (err) {
       setResetMsg(
         err.response?.data?.message ||
           err.response?.data?.msg ||
-          "Reset link bhejne mein error aaya."
+          "Reset link not sent"
       );
     } finally {
       setResetLoading(false);
@@ -217,7 +159,7 @@ export default function Login() {
         )}
 
         <p className="auth-switch">
-          New to OvenCraft? <Link to="/register">Create an Account</Link>
+          New to SliceCraft? <Link to="/register">Create an Account</Link>
         </p>
       </div>
     </div>

@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api/axios";
@@ -17,12 +18,19 @@ export default function Register() {
     setError("");
     setInfoMsg("");
 
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+      setError(
+        "Please enter a valid 10-digit Indian mobile number (starting with 6-9)."
+      );
+      return;
+    }
+
     if (password.length < 6) {
-      setError("Password kam se kam 6 characters ka hona chahiye.");
+      setError("Password must be 6 characters ");
       return;
     }
     if (password !== confirmPassword) {
-      setError("Password aur Confirm Password match nahi kar rahe.");
+      setError("Password and Confirm Password doesn't match");
       return;
     }
 
@@ -31,12 +39,10 @@ export default function Register() {
       await api.post("/auth/register", {
         name,
         email,
-        phone,
+        phone: `+91${phone}`,
         password,
       });
-      setInfoMsg(
-        "Verification link aapke email par bhej diya gaya hai. Inbox ya Spam check karein."
-      );
+      setInfoMsg("Verification link sent to registered email");
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -67,7 +73,7 @@ export default function Register() {
 
         <h1 className="auth-title">Create Account</h1>
         <p className="auth-subtitle">
-          Join OvenCraft Pizza to customize pies and track deliveries.
+          Join SliceCraft Pizza to customize pies and track deliveries.
         </p>
 
         {infoMsg && <div className="auth-info">{infoMsg}</div>}
@@ -94,7 +100,7 @@ export default function Register() {
               <span className="auth-input-icon">✉</span>
               <input
                 type="email"
-                placeholder=""
+                placeholder="enter email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -104,13 +110,29 @@ export default function Register() {
 
           <div className="auth-field">
             <label>Phone Number</label>
-            <div className="auth-input-wrap">
+            <div
+              className="auth-input-wrap"
+              style={{ display: "flex", alignItems: "center", gap: "8px" }}
+            >
               <span className="auth-input-icon">📞</span>
+              <span
+                style={{ fontWeight: 600, color: "#444", userSelect: "none" }}
+              >
+                +91
+              </span>
               <input
                 type="tel"
-                placeholder="9876543210"
+                inputMode="numeric"
+                placeholder="enter mobile number"
+                maxLength={10}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => {
+                  const onlyDigits = e.target.value
+                    .replace(/\D/g, "")
+                    .slice(0, 10);
+                  setPhone(onlyDigits);
+                }}
+                required
               />
             </div>
           </div>
