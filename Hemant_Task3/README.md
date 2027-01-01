@@ -130,16 +130,10 @@ npm install
 npm run dev
 ```
 
-The frontend will run on `http://localhost:5173` and the backend on `http://localhost:5000`.
+The frontend and backend will on your localhost.
 
 ---
 
-## 🎥 Demo & Links
-
-- **Live Demo:** `<your-live-link>`
-- **Demo Video (Email Alerts & Order Sync):** `<your-demo-video-link>`
-
----
 
 ## 👨‍💻 Author
 
