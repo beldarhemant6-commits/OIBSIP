@@ -117,11 +117,11 @@ async function createMenuPizza(req, res) {
     const inventoryItem = await InventoryItem.findOneAndUpdate(
       { name: { $regex: new RegExp(`^${escapedName}$`, "i") } },
       {
+      $set:{quantity: stockQty, threshold: stockThreshold , image:imageUrl},
+      
         $setOnInsert: {
           name: cleanName,
-          quantity: stockQty,
-          threshold: stockThreshold,
-          image: imageUrl,
+          category: "base"
         },
       },
       { upsert: true, new: true }

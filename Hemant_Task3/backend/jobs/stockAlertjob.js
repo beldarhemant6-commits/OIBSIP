@@ -91,7 +91,7 @@ async function checkAndSendLowStockAlert({ force = false } = {}) {
 
 // Har 1 ghante mein low-stock check chalayega (env se override ho sakta hai)
 function startStockAlertJob() {
-  checkAndSendLowStockAlert({ force: true });
+  checkAndSendLowStockAlert({ force: false });
   const schedule = process.env.LOW_STOCK_CRON || "0 * * * *";
 
   cron.schedule(

@@ -42,9 +42,8 @@ Use these credentials on the **Admin Login** page to explore the inventory dashb
 - **Password:** `Admin@1234`
 
 > **Note for Evaluators:**  
-> - To test **Forgot Password** and **Email Verification**, register a new account on the user side using your own email address.  
-> - To test **Low-Stock Email Alerts** locally, set `ADMIN_EMAIL` in `backend/.env` to your own Gmail address.
-
+> - **User Access:** You can register and log in directly as a user with your own email address (this also lets you test **Email Verification** and **Forgot Password**).  
+> - **Demo Admin Access & Low-Stock Alerts:** The credentials above are for a **demo admin account**. With this account, low-stock alerts will be **shown on the Admin Dashboard only** (not delivered to this demo email inbox). To test **Low-Stock Email Alerts** locally, set `ADMIN_EMAIL` in `backend/.env` to your own Gmail address.
 ---
 
 ## 🧰 Tech Stack

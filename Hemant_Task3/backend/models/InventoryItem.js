@@ -16,5 +16,7 @@ const inventoryItemSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+inventoryItemSchema.index({category: 1});
+inventoryItemSchema.index({name:1},{unique: true});
 
 module.exports = mongoose.model("InventoryItem", inventoryItemSchema); 

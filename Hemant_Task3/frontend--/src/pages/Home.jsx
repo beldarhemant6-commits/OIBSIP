@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
-const API_URL = "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_API || "http://localhost:5000";
 const CART_STORAGE_KEY = "slicecraft_cart_v1";
 
 const getImageSrc = (imgPath) => {

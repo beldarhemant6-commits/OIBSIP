@@ -17,7 +17,12 @@ const orderRoutes = require("./routes/orderRoutes");
 const app = express();
 
 // middleware
-app.use(cors());
+// app.use(cors());
+const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173").split(",");
+app.use(cors({
+  origin: allowedOrigins,
+  credentials: true
+}));
 app.use(express.json({ limit: "1mb" }));
 
 // static uploads (cwd-safe)

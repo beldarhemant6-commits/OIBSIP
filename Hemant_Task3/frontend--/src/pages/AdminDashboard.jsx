@@ -86,7 +86,7 @@ export default function AdminDashboard() {
     loadData().catch((err) => console.error(err));
     const timer = setInterval(() => {
       loadData().catch((err) => console.error(err));
-    }, 7000);
+    }, 30000);
     return () => clearInterval(timer);
   }, []);
 
@@ -512,7 +512,7 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      <form
+      {/* <form
         onSubmit={handleCreatePizza}
         style={{
           border: "1px solid #ccc",
@@ -553,7 +553,7 @@ export default function AdminDashboard() {
         <button type="submit" disabled={uploading}>
           {uploading ? "Uploading..." : "Upload & Add Pizza"}
         </button>
-      </form>
+      </form> */}
 
       {/* Inventory Stock (Custom Pizza table removed) */}
       <section>

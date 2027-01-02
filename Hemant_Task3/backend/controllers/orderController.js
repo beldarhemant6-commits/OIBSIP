@@ -1,6 +1,4 @@
-
 const crypto = require("crypto");
-const mongoose = require("mongoose");
 const Razorpay = require("razorpay");
 const Order = require("../models/Order");
 const Pizza = require("../models/Pizza");
@@ -25,7 +23,8 @@ const VALID_STATUSES = [
 function toObjectIdIfValid(val) {
   if (!val) return null;
   const id = typeof val === "object" ? val._id || val.id : val;
-  return mongoose.Types.ObjectId.isValid(id) ? String(id) : null;
+  const str = String(id).trim();
+  return /^[a-fA-F0-9]{24}$/.test(str) ? str : null;
 }
 
 function normalizeName(str = "") {
@@ -33,13 +32,15 @@ function normalizeName(str = "") {
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
 function extractNameIfString(val) {
   if (!val) return null;
   if (typeof val === "string") {
-    return mongoose.Types.ObjectId.isValid(val) ? null : val.trim();
+    const trimmed = val.trim();
+    return /^[a-fA-F0-9]{24}$/.test(trimmed) ? null : trimmed;
   }
   if (typeof val === "object" && typeof val.name === "string") {
     return val.name.trim();
@@ -49,17 +50,25 @@ function extractNameIfString(val) {
 
 function sanitizeOrderItems(items = []) {
   return items.map((item) => {
-    const rawConfig = item.customConfig || item.customIngredients || item.custom || {};
+    const rawConfig =
+      item.customConfig || item.customIngredients || item.custom || {};
     const veggiesList = Array.isArray(rawConfig.veggies)
       ? rawConfig.veggies
       : Array.isArray(item.veggies)
       ? item.veggies.map((v) => extractNameIfString(v) || "").filter(Boolean)
       : [];
 
+    const hasCustomData = Boolean(
+      rawConfig.base ||
+        rawConfig.sauce ||
+        rawConfig.cheese ||
+        veggiesList.length > 0
+    );
+
     const isCustom =
-      Boolean(item.isCustom) ||
+      item.isCustom === true ||
       item.source === "custom" ||
-      Boolean(rawConfig.base || rawConfig.sauce || rawConfig.cheese || veggiesList.length) ||
+      hasCustomData ||
       String(item.name || "").toLowerCase().includes("custom");
 
     return {
@@ -71,9 +80,18 @@ function sanitizeOrderItems(items = []) {
       customConfig: isCustom
         ? {
             size: item.size || rawConfig.size || '10"',
-            base: extractNameIfString(rawConfig.base) || extractNameIfString(item.base) || "",
-            sauce: extractNameIfString(rawConfig.sauce) || extractNameIfString(item.sauce) || "",
-            cheese: extractNameIfString(rawConfig.cheese) || extractNameIfString(item.cheese) || "",
+            base:
+              extractNameIfString(rawConfig.base) ||
+              extractNameIfString(item.base) ||
+              "",
+            sauce:
+              extractNameIfString(rawConfig.sauce) ||
+              extractNameIfString(item.sauce) ||
+              "",
+            cheese:
+              extractNameIfString(rawConfig.cheese) ||
+              extractNameIfString(item.cheese) ||
+              "",
             veggies: veggiesList,
           }
         : undefined,
@@ -89,9 +107,11 @@ function sanitizeOrderItems(items = []) {
   });
 }
 
-// Helper: Deduct inventory stock atomically once per order
 async function deductInventoryForOrder(order) {
-  if (!order) return;
+  if (!order) {
+    console.log("SKIP_DEDUCT: order is null");
+    return;
+  }
 
   const lockedOrder = await Order.findOneAndUpdate(
     { _id: order._id, stockDeducted: { $ne: true } },
@@ -99,13 +119,37 @@ async function deductInventoryForOrder(order) {
     { returnDocument: "after" }
   );
 
-  if (!lockedOrder) return;
+  if (!lockedOrder) {
+    console.log("SKIP_ALREADY_DEDUCTED:", String(order._id));
+    return;
+  }
 
   console.log(
     "DEDUCT_ORDER:",
     String(lockedOrder._id),
     JSON.stringify(lockedOrder.items)
   );
+
+  const deductQtyFromDoc = async (doc, qtyToDeduct) => {
+    const currentQty = Math.max(0, Number(doc.quantity) || 0);
+    const subtractBy = Math.min(currentQty, qtyToDeduct);
+    if (subtractBy <= 0) {
+      console.log(
+        "SKIP_DEDUCT_ZERO_STOCK:",
+        doc.name,
+        "raw quantity:",
+        doc.quantity
+      );
+      return doc;
+    }
+
+    const updated = await InventoryItem.findByIdAndUpdate(
+      doc._id,
+      { $inc: { quantity: -subtractBy } },
+      { returnDocument: "after" }
+    );
+    return updated || doc;
+  };
 
   try {
     const allInventory = await InventoryItem.find({});
@@ -114,23 +158,43 @@ async function deductInventoryForOrder(order) {
       const qtyOrdered = Math.max(0, Number(item.quantity || 1));
       if (qtyOrdered <= 0) continue;
 
+      const ci =
+        item.customConfig || item.customIngredients || item.custom || {};
+
+      const hasCustomDetails = Boolean(
+        item.base ||
+          item.sauce ||
+          item.cheese ||
+          ci.base ||
+          ci.sauce ||
+          ci.cheese ||
+          ci.baseId ||
+          ci.sauceId ||
+          ci.cheeseId ||
+          (Array.isArray(item.veggies) && item.veggies.length > 0) ||
+          (Array.isArray(item.toppings) && item.toppings.length > 0) ||
+          (Array.isArray(ci.veggies) && ci.veggies.length > 0) ||
+          (Array.isArray(ci.toppings) && ci.toppings.length > 0) ||
+          (Array.isArray(ci.vegetables) && ci.vegetables.length > 0)
+      );
+
       const isCustom =
-        Boolean(item.isCustom) ||
+        item.isCustom === true ||
         item.source === "custom" ||
-        Boolean(item.customConfig) ||
-        Boolean(item.customIngredients) ||
-        Boolean(item.custom) ||
-        Boolean(
-          item.base ||
-            item.sauce ||
-            item.cheese ||
-            (Array.isArray(item.veggies) && item.veggies.length) ||
-            (Array.isArray(item.toppings) && item.toppings.length)
-        ) ||
+        hasCustomDetails ||
         String(item.name || "").toLowerCase().includes("custom");
 
+      console.log("ITEM_CHECK:", {
+        name: item.name,
+        qtyOrdered,
+        source: item.source,
+        isCustom,
+        hasCustomDetails,
+        inventoryItemId: item.inventoryItemId,
+        pizzaId: item.pizzaId,
+      });
+
       if (isCustom) {
-        const ci = item.customConfig || item.customIngredients || item.custom || {};
         const rawEntries = [
           item.base,
           item.sauce,
@@ -166,111 +230,103 @@ async function deductInventoryForOrder(order) {
             const found = allInventory.find(
               (doc) => normalizeName(doc.name) === norm
             );
-            if (found) {
-              matchedIds.add(String(found._id));
-            } else {
-              console.log("CUSTOM_ING_NOT_FOUND_IN_DB:", rawName);
-            }
+            if (found) matchedIds.add(String(found._id));
+            else console.log("CUSTOM_ING_NOT_FOUND_IN_DB:", rawName);
           }
         }
 
         for (const ingId of matchedIds) {
-          const updated = await InventoryItem.findOneAndUpdate(
-            { _id: ingId },
-            [
-              {
-                $set: {
-                  quantity: {
-                    $max: [0, { $subtract: ["$quantity", qtyOrdered] }],
-                  },
-                },
-              },
-            ],
-            { updatePipeline: true, returnDocument: "after" }
+          const doc = allInventory.find((d) => String(d._id) === ingId);
+          if (!doc) continue;
+          const updated = await deductQtyFromDoc(doc, qtyOrdered);
+          doc.quantity = updated.quantity;
+          console.log(
+            "DEDUCTED_CUSTOM_ING:",
+            updated.name,
+            "->",
+            updated.quantity
           );
-          if (updated) {
-            console.log(
-              "DEDUCTED_CUSTOM_ING:",
-              updated.name,
-              "->",
-              updated.quantity
-            );
-          }
         }
         continue;
       }
 
+      // Preset pizza deduction
       const directInvId = toObjectIdIfValid(
         item.inventoryItemId ||
-          (item.source === "inventory" ? item.pizzaId || item._id : null)
+          (item.source === "inventory" ? item.pizzaId : null)
       );
 
-      let updatedById = null;
-      if (directInvId) {
-        updatedById = await InventoryItem.findOneAndUpdate(
-          { _id: directInvId },
-          [
-            {
-              $set: {
-                quantity: {
-                  $max: [0, { $subtract: ["$quantity", qtyOrdered] }],
-                },
-              },
-            },
-          ],
-          { updatePipeline: true, returnDocument: "after" }
-        );
+      let targetDoc = directInvId
+        ? allInventory.find((d) => String(d._id) === directInvId)
+        : null;
 
-        if (updatedById) {
-          console.log(
-            "DEDUCTED_BY_ID:",
-            updatedById.name,
-            "->",
-            updatedById.quantity
-          );
+      if (!targetDoc) {
+        const validPizzaId = toObjectIdIfValid(item.pizzaId);
+        const pizzaDoc = validPizzaId
+          ? await Pizza.findById(validPizzaId).select("name inventoryItemId")
+          : null;
+
+        const linkedInvId = toObjectIdIfValid(pizzaDoc?.inventoryItemId);
+        if (linkedInvId) {
+          targetDoc = allInventory.find((d) => String(d._id) === linkedInvId);
         }
-      }
 
-      if (!updatedById) {
-        const pizzaDoc =
-          item.pizzaId && mongoose.Types.ObjectId.isValid(item.pizzaId)
-            ? await Pizza.findById(item.pizzaId).select("name")
-            : null;
-        const itemName = (pizzaDoc?.name || item.name || "").trim();
-
-        if (itemName) {
-          const escapedName = itemName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-          const updatedByName = await InventoryItem.findOneAndUpdate(
-            { name: { $regex: new RegExp(`^${escapedName}$`, "i") } },
-            [
-              {
-                $set: {
-                  quantity: {
-                    $max: [0, { $subtract: ["$quantity", qtyOrdered] }],
-                  },
-                },
-              },
-            ],
-            { updatePipeline: true, returnDocument: "after" }
-          );
-          if (updatedByName) {
-            console.log(
-              "DEDUCTED_BY_NAME:",
-              updatedByName.name,
-              "->",
-              updatedByName.quantity
+        if (!targetDoc) {
+          const itemName = (pizzaDoc?.name || item.name || "").trim();
+          if (itemName) {
+            const norm = normalizeName(itemName);
+            const matches = allInventory.filter(
+              (d) => normalizeName(d.name) === norm
             );
+            if (matches.length > 1) {
+              console.log(
+                "DUPLICATE_INVENTORY_NAME_FOUND:",
+                itemName,
+                matches.map((m) => ({ id: String(m._id), qty: m.quantity }))
+              );
+            }
+            targetDoc = matches[0] || null;
+          }
+
+          if (!targetDoc) {
+            console.log(
+              "PRESET_ITEM_NOT_FOUND_IN_INVENTORY:",
+              itemName,
+              "directInvId:",
+              directInvId
+            );
+            console.log(
+              "AVAILABLE_INVENTORY_NAMES:",
+              allInventory.map((d) => `${d.name} (${d.quantity})`)
+            );
+            continue;
           }
         }
       }
-    }
 
-    await checkAndSendLowStockAlert();
+      const updated = await deductQtyFromDoc(targetDoc, qtyOrdered);
+      targetDoc.quantity = updated.quantity;
+      console.log(
+        "DEDUCTED_PRESET:",
+        updated.name,
+        "id:",
+        String(updated._id),
+        "->",
+        updated.quantity
+      );
+    }
   } catch (err) {
     await Order.findByIdAndUpdate(order._id, {
       $set: { stockDeducted: false },
     });
     throw err;
+  }
+
+  try {
+    await checkAndSendLowStockAlert();
+    console.log("LOW_STOCK_ALERT_CHECK_DONE");
+  } catch (emailErr) {
+    console.error("Low-stock alert check failed:", emailErr.message);
   }
 }
 
@@ -388,7 +444,7 @@ exports.verifyPayment = async (req, res) => {
       if (!process.env.RAZORPAY_KEY_SECRET) {
         return res
           .status(500)
-          .json({ message: "Razorpay API not configured " });
+          .json({ message: "Razorpay API not configured" });
       }
 
       const sign = `${razorpay_order_id}|${razorpay_payment_id}`;
@@ -404,21 +460,20 @@ exports.verifyPayment = async (req, res) => {
       }
     }
 
-    order.paymentStatus = "paid";
-    order.razorpayPaymentId =
-      razorpay_payment_id || `pay_demo_${Date.now()}`;
-    order.razorpaySignature = razorpay_signature || "simulated_signature";
-    if (!order.orderStatus) {
-      order.orderStatus = "Order Received";
-    }
-    await order.save();
-
     await deductInventoryForOrder(order);
 
-    const updatedOrder = await Order.findById(order._id).populate(
-      "user",
-      "name email"
-    );
+    const updatedOrder = await Order.findByIdAndUpdate(
+      order._id,
+      {
+        $set: {
+          paymentStatus: "paid",
+          razorpayPaymentId: razorpay_payment_id || `pay_demo_${Date.now()}`,
+          razorpaySignature: razorpay_signature || "simulated_signature",
+          orderStatus: order.orderStatus || "Order Received",
+        },
+      },
+      { returnDocument: "after" }
+    ).populate("user", "name email");
 
     res.status(200).json({
       success: true,
@@ -484,14 +539,14 @@ exports.confirmOrderDirect = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: "Order confirmed and  inventory updated successfully",
+      message: "Order confirmed and inventory updated successfully",
       orderId: populatedOrder._id,
       order: populatedOrder,
     });
   } catch (err) {
     console.error("CONFIRM_ORDER_ERROR:", err);
     return res.status(500).json({
-      message: err.message || "Order not confirm ",
+      message: err.message || "Order not confirmed",
     });
   }
 };

@@ -1,6 +1,10 @@
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 
+if (!process.env.JWT_SECRET) {
+  throw new Error("JWT_SECRET not set in .env");
+}
+
 // Check karta hai ki user logged in hai ya nahi
 async function auth(req, res, next) {
   try {
