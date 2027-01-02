@@ -1,6 +1,14 @@
 
-import { useState, useRef, useEffect, useMemo } from "react";
-import { BrowserRouter, Routes, Route, Link, useNavigate, Navigate , useLocation } from "react-router-dom";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+  useNavigate,
+  Navigate,
+  useLocation,
+} from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AdminLogin from "./pages/AdminLogin";
@@ -13,12 +21,37 @@ import VerifyEmail from "./pages/VerifyEmail";
 import ResetPassword from "./pages/ResetPassword";
 import CustomPizza from "./pages/CustomPizza";
 import OrderSummary from "./pages/OrderSummary";
-import Profile from "./pages/Profile"
-const CART_STORAGE_KEY = "slicecraft_cart"
+import Profile from "./pages/Profile";
+
+const OLD_SHARED_CART_KEY = "slicecraft_cart";
+
+function getCartStorageKey(token, user) {
+  if (!token || !user || user.role === "admin") return null;
+  const uid = user._id || user.id || user.email;
+  return uid ? `slicecraft_cart_${String(uid).toLowerCase()}` : null;
+}
+
+function readCart(key) {
+  if (!key) return [];
+  try {
+    const saved = localStorage.getItem(key);
+    const parsed = saved ? JSON.parse(saved) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function UserOnlyRoute({ children }) {
   const { token, user } = useAuth();
   if (!token) return <Navigate to="/login" replace />;
   if (user?.role === "admin") return <Navigate to="/admin" replace />;
+  return children;
+}
+
+function NonAdminRoute({ children }) {
+  const { token, user } = useAuth();
+  if (token && user?.role === "admin") return <Navigate to="/admin" replace />;
   return children;
 }
 
@@ -80,9 +113,11 @@ function Navbar({ cartCount, onCartClick }) {
             </Link>
           )}
 
-          <Link to="/custom-pizza" className="nav-custom-pizza-link">
-            Craft Your Slice
-          </Link>
+          {!isAdmin && (
+            <Link to="/custom-pizza" className="nav-custom-pizza-link">
+              Craft Your Slice
+            </Link>
+          )}
         </div>
       </div>
 
@@ -125,25 +160,66 @@ function Navbar({ cartCount, onCartClick }) {
 function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { token, user } = useAuth();
 
-  const [cart, setCart] = useState(() => {
-    try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const cartKey = useMemo(() => getCartStorageKey(token, user), [token, user]);
+  const isNormalUser = Boolean(cartKey);
 
+  const [cartState, setCartState] = useState(() => ({
+    key: cartKey,
+    items: readCart(cartKey),
+  }));
   const [showCart, setShowCart] = useState(false);
 
+  // Purana shared cart clear karo
   useEffect(() => {
     try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+      localStorage.removeItem(OLD_SHARED_CART_KEY);
     } catch {
       // ignore storage errors
     }
-  }, [cart]);
+  }, []);
+
+  // User login / logout / switch hone par usi user ka cart load karo
+  useEffect(() => {
+    setCartState({
+      key: cartKey,
+      items: readCart(cartKey),
+    });
+    if (!cartKey) {
+      setShowCart(false);
+    }
+  }, [cartKey]);
+
+  // Sirf active normal user ke key mein save karo
+  useEffect(() => {
+    if (!cartKey || cartState.key !== cartKey) return;
+    try {
+      localStorage.setItem(cartKey, JSON.stringify(cartState.items));
+    } catch {
+      // ignore storage errors
+    }
+  }, [cartKey, cartState]);
+
+  const cart =
+    cartState.key === cartKey ? cartState.items : readCart(cartKey);
+
+  const setCart = useCallback(
+    (updater) => {
+      if (!cartKey) return;
+      setCartState((prev) => {
+        const baseItems =
+          prev.key === cartKey ? prev.items : readCart(cartKey);
+        const nextItems =
+          typeof updater === "function" ? updater(baseItems) : updater;
+        return {
+          key: cartKey,
+          items: Array.isArray(nextItems) ? nextItems : [],
+        };
+      });
+    },
+    [cartKey]
+  );
 
   const cartCount = useMemo(
     () => cart.reduce((sum, item) => sum + (Number(item.quantity) || 1), 0),
@@ -151,6 +227,10 @@ function AppShell() {
   );
 
   const handleCartClick = () => {
+    if (!isNormalUser) {
+      navigate("/login");
+      return;
+    }
     if (location.pathname !== "/") {
       setShowCart(true);
       navigate("/");
@@ -182,21 +262,25 @@ function AppShell() {
         <Route
           path="/custom-pizza"
           element={
-            <CustomPizza
-              cart={cart}
-              setCart={setCart}
-              setShowCart={setShowCart}
-            />
+            <NonAdminRoute>
+              <CustomPizza
+                cart={cart}
+                setCart={setCart}
+                setShowCart={setShowCart}
+              />
+            </NonAdminRoute>
           }
         />
         <Route
           path="/order-summary"
           element={
-            <OrderSummary
-              cart={cart}
-              setCart={setCart}
-              setShowCart={setShowCart}
-            />
+            <UserOnlyRoute>
+              <OrderSummary
+                cart={cart}
+                setCart={setCart}
+                setShowCart={setShowCart}
+              />
+            </UserOnlyRoute>
           }
         />
         <Route

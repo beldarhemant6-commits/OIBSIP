@@ -1,10 +1,15 @@
-
 const cron = require("node-cron");
 const InventoryItem = require("../models/InventoryItem");
 const sendEmail = require("../utils/sendEmail");
 
-const DEFAULT_THRESHOLD = Number(process.env.LOW_STOCK_THRESHOLD || 20);
-const COOLDOWN_HOURS = Number(process.env.LOW_STOCK_COOLDOWN_HOURS || 12);
+const parseEnvNumber = (val, fallback) => {
+  if (val === undefined || val.trim() === "") return fallback;
+  const num = Number(val);
+  return Number.isFinite(num) && num >= 0 ? num : fallback;
+};
+
+const DEFAULT_THRESHOLD = parseEnvNumber(process.env.LOW_STOCK_THRESHOLD, 20);
+const COOLDOWN_HOURS = parseEnvNumber(process.env.LOW_STOCK_COOLDOWN_HOURS, 2);
 
 // Low-stock items check karke admin ko email bhejta hai (cooldown ke saath)
 async function checkAndSendLowStockAlert({ force = false } = {}) {
@@ -29,7 +34,11 @@ async function checkAndSendLowStockAlert({ force = false } = {}) {
     }
 
     const now = Date.now();
-    const cooldownMs = COOLDOWN_HOURS * 60 * 60 * 1000;
+    // 2-minute buffer taaki send delay ki wajah se agla cron run skip na ho
+    const cooldownMs = Math.max(
+      0,
+      COOLDOWN_HOURS * 60 * 60 * 1000 - 2 * 60 * 1000
+    );
 
     const itemsToAlert = force
       ? allLowStockItems
@@ -89,10 +98,10 @@ async function checkAndSendLowStockAlert({ force = false } = {}) {
   }
 }
 
-// Har 1 ghante mein low-stock check chalayega (env se override ho sakta hai)
+// Har 2 ghante mein low-stock check chalayega (din mein 12 baar)
 function startStockAlertJob() {
   checkAndSendLowStockAlert({ force: false });
-  const schedule = process.env.LOW_STOCK_CRON || "0 * * * *";
+  const schedule = process.env.LOW_STOCK_CRON || "0 */2 * * *";
 
   cron.schedule(
     schedule,

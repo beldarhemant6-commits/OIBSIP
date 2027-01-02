@@ -242,20 +242,6 @@ export default function AdminDashboard() {
             >
               + Add
             </button>
-            <button
-              type="button"
-              disabled={savingInvId === item._id}
-              onClick={() => handleStockUpdate(item._id, qty, "minus")}
-            >
-              - Minus
-            </button>
-            <button
-              type="button"
-              disabled={savingInvId === item._id}
-              onClick={() => handleStockUpdate(item._id, qty, "set")}
-            >
-              = Set
-            </button>
           </td>
         </tr>
       );

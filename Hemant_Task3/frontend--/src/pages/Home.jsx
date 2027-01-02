@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
 const API_URL = import.meta.env.VITE_API_API || "http://localhost:5000";
-const CART_STORAGE_KEY = "slicecraft_cart_v1";
 
 const getImageSrc = (imgPath) => {
   if (!imgPath) return "";
@@ -51,7 +50,7 @@ const INVENTORY_IMAGES = {
   "creamy garlic": "/uploads/garlic-sauce.jpg",
   "creamy garlic pizza": "/uploads/garlic-sauce.jpg",
   pesto: "/uploads/pesto.jpg",
-  "pesto pizza": "/uploads/pesto.jpg", 
+  "pesto pizza": "/uploads/pesto.jpg",
   "spicy arrabbiata pizza": "/uploads/arrabbiata.jpg",
   "black olives": "/uploads/black-olives.jpg",
   "black olives pizza": "/uploads/black-olives.jpg",
@@ -208,6 +207,10 @@ export default function Home({
   setShowCart: externalSetShowCart,
 }) {
   const { token, user } = useAuth();
+  const navigate = useNavigate();
+  const isAdmin = Boolean(token) && user?.role === "admin";
+  const isGuest = !token;
+
   const [menu, setMenu] = useState([]);
   const [inventoryItems, setInventoryItems] = useState([]);
   const [localCart, setLocalCart] = useState([]);
@@ -300,6 +303,7 @@ export default function Home({
     selectedVeggies.reduce((sum, v) => sum + v.price, 0);
 
   const upsertCartItem = (newItem) => {
+    if (isGuest || isAdmin) return;
     setCart((prev) => {
       const idx = prev.findIndex((x) => x.key === newItem.key);
       if (idx > -1) {
@@ -312,6 +316,12 @@ export default function Home({
   };
 
   const addPresetToCart = (pizza) => {
+    if (isGuest) {
+      navigate("/login");
+      return;
+    }
+    if (isAdmin) return;
+
     const stock = pizza.quantity ?? pizza.stock ?? 99;
     if (stock <= 0) return;
 
@@ -354,9 +364,10 @@ export default function Home({
   const grandTotal = subtotal + gstAmount + deliveryFee;
 
   const validateOrderPreconditions = () => {
-    if (isSubmitting || isVerifyingPayment) return false;
+    if (isSubmitting || isVerifyingPayment || isAdmin) return false;
     if (!token) {
       alert("Please login first to place an order.");
+      navigate("/login");
       return false;
     }
     if (cart.length === 0) {
@@ -448,7 +459,6 @@ export default function Home({
       });
       setCheckoutSession(null);
       setCart([]);
-      localStorage.removeItem(CART_STORAGE_KEY);
       fetchInventory();
     } catch (err) {
       alert(
@@ -476,7 +486,6 @@ export default function Home({
       });
 
       setCart([]);
-      localStorage.removeItem(CART_STORAGE_KEY);
       setShowCart(false);
       setConfirmedOrder({
         orderId: data.orderId || data.order?._id || `SC-${Date.now().toString().slice(-4)}`,
@@ -518,7 +527,7 @@ export default function Home({
 
           <p className="hero-subtitle">
             Hand-stretched crusts, rich tomato sauce, and artisanal toppings baked fresh to order.
-            Pick a signature pie below or build your own masterpiece (starting from ₹{customPrice}).
+            Pick a signature pie below or build your own masterpiece (starting from ₹{249}).
           </p>
 
           <div className="hero-actions">
@@ -534,10 +543,12 @@ export default function Home({
               Order Now →
             </button>
 
-            <Link to="/custom-pizza" className="hero-btn-secondary">
-              <span>🍕</span>
-              <span>Craft Your Slice</span>
-            </Link>
+            {!isAdmin && (
+              <Link to="/custom-pizza" className="hero-btn-secondary">
+                <span>🍕</span>
+                <span>Craft Your Slice</span>
+              </Link>
+            )}
           </div>
         </div>
 
@@ -557,7 +568,6 @@ export default function Home({
           <div className="hero-rating-card">
             <span className="star">★</span>
             <strong>4.9</strong>
-            
           </div>
         </div>
       </section>
@@ -599,14 +609,16 @@ export default function Home({
                       <strong>₹{p.price || 149}</strong>
                     </div>
 
-                    <button
-                      type="button"
-                      className="add-cart-pill-btn"
-                      disabled={stock <= 0}
-                      onClick={() => addPresetToCart(p)}
-                    >
-                      {stock > 0 ? "+ Add to Cart" : "Out of Stock"}
-                    </button>
+                    {!isAdmin && (
+                      <button
+                        type="button"
+                        className="add-cart-pill-btn"
+                        disabled={stock <= 0}
+                        onClick={() => addPresetToCart(p)}
+                      >
+                        {stock > 0 ? "+ Add to Cart" : "Out of Stock"}
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>
@@ -615,12 +627,9 @@ export default function Home({
         </div>
       </section>
 
-      {/* {showCart && (
+      {showCart && !isAdmin && (
         <div className="cart-overlay" onClick={() => setShowCart(false)}>
-          <aside className="cart-drawer-v2" onClick={(e) => e.stopPropagation()}> */}
-          {showCart && user?.role !== "admin" && (
-  <div className="cart-overlay" onClick={() => setShowCart(false)}>
-    <aside className="cart-drawer-v2" onClick={(e) => e.stopPropagation()}>
+          <aside className="cart-drawer-v2" onClick={(e) => e.stopPropagation()}>
             <div className="cart-drawer-header">
               <div className="cart-title-wrap">
                 <span className="cart-bag-icon">🛍️</span>
@@ -632,7 +641,7 @@ export default function Home({
                 onClick={() => setShowCart(false)}
                 aria-label="Close Cart"
               >
-                
+                ×
               </button>
             </div>
 
@@ -741,8 +750,6 @@ export default function Home({
                     ? "Processing..."
                     : "Proceed to Checkout (Razorpay)"}
                 </button>
-
-              
               </div>
             )}
           </aside>
@@ -830,13 +837,11 @@ export default function Home({
             </div>
 
             <Link
-              to={user?.role === "admin" ? "/admin" : "/my-orders"}
+              to={isAdmin ? "/admin" : "/my-orders"}
               className="order-confirm-cta"
               onClick={() => setConfirmedOrder(null)}
             >
-              {user?.role === "admin"
-                ? "Track in Admin Dashboard"
-                : "View My Orders"}
+              {isAdmin ? "Track in Admin Dashboard" : "View My Orders"}
             </Link>
           </div>
         </div>
