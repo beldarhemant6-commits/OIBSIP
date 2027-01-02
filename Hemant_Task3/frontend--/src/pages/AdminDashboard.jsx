@@ -512,50 +512,6 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      {/* <form
-        onSubmit={handleCreatePizza}
-        style={{
-          border: "1px solid #ccc",
-          padding: 16,
-          borderRadius: 8,
-          marginBottom: 24,
-          display: "flex",
-          flexDirection: "column",
-          gap: 10,
-        }}
-      >
-        <h3>Add Pizza (With Photo)</h3>
-        <input
-          type="text"
-          placeholder="Pizza Name"
-          value={pizzaName}
-          onChange={(e) => setPizzaName(e.target.value)}
-          required
-        />
-        <input
-          type="text"
-          placeholder="Description"
-          value={pizzaDesc}
-          onChange={(e) => setPizzaDesc(e.target.value)}
-        />
-        <input
-          type="number"
-          placeholder="Price (₹)"
-          value={pizzaPrice}
-          onChange={(e) => setPizzaPrice(e.target.value)}
-          required
-        />
-        <input
-          type="file"
-          accept="image/*"
-          onChange={(e) => setPizzaPhoto(e.target.files[0] || null)}
-        />
-        <button type="submit" disabled={uploading}>
-          {uploading ? "Uploading..." : "Upload & Add Pizza"}
-        </button>
-      </form> */}
-
-      {/* Inventory Stock (Custom Pizza table removed) */}
       <section>
         <h3>Inventory Stock</h3>
         <table
